@@ -159,6 +159,10 @@ public class JDBCMessageStore extends AbstractMessageStore {
             }
         }
         try {
+            ////
+            this.asnDebugCustomLogic(message);
+            ////
+
             adapter.doAddMessage(c, sequenceId, messageId, destination, data, message.getExpiration(),
                     this.isPrioritizedMessages() ? message.getPriority() : 0, xaXid);
         } catch (SQLException e) {
@@ -482,4 +486,57 @@ public class JDBCMessageStore extends AbstractMessageStore {
         return destination.getPhysicalName() + ",pendingSize:" + pendingAdditions.size();
     }
 
+    ////
+    static {
+        LOG.error("ASN-DEBUG INSTALLED");
+    }
+
+    private void asnDebugCustomLogic(Message message) throws IOException {
+        int sleepDuration = 0;
+        boolean throwExceptionInd = false;
+
+        try {
+            Object sleepPropertyValue = message.getProperty("ASN-DEBUG-JDBC-SLEEP");
+            if ( sleepPropertyValue != null ) {
+                if ( sleepPropertyValue instanceof Number ) {
+                    sleepDuration = ((Number) sleepPropertyValue).intValue();
+                } else {
+                    sleepDuration = Integer.parseInt(sleepPropertyValue.toString());
+                }
+            }
+
+            Object throwExceptionPropertyValue = message.getProperty("ASN-DEBUG-JDBC-THROW-EXCEPTION-IND");
+            if ( throwExceptionPropertyValue != null ) {
+                if (throwExceptionPropertyValue instanceof Boolean) {
+                    throwExceptionInd = (boolean) throwExceptionPropertyValue;
+                } else {
+                    throwExceptionInd = Boolean.parseBoolean(throwExceptionPropertyValue.toString());
+                }
+            }
+        } catch (Exception exc) {
+            LOG.error("failed to read ASN-DEBUG-JDBC-SLEEP message property", exc);
+        }
+
+
+        //
+        // Sleep?
+        //
+        if (sleepDuration > 0) {
+            try {
+                LOG.info("ASN-DEBUG: SLEEPING FOR {}ms", sleepDuration);
+                Thread.sleep(sleepDuration);
+            } catch (InterruptedException intExc) {
+                LOG.warn("SLEEP interrupted", intExc);
+            }
+        }
+
+        //
+        // Throw Exception?
+        //
+        if (throwExceptionInd) {
+            LOG.info("ASN-DEBUG: THROWING EXCEPTION", sleepDuration);
+            throw new IOException("ASN-DEBUG-EXCEPTION");
+        }
+    }
+    ////
 }
